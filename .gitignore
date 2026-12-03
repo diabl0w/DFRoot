@@ -30,3 +30,13 @@ lkm/Module.symvers
 out/
 app/src/main/jni/splicehelper
 app/src/main/jni/ko/*.ko
+
+# build artefacts
+*.zip
+*.tar.md5
+*.img
+*.img.lz4
+*.elf
+*.bin
+*.html
+ref/
