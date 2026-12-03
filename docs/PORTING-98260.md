@@ -32,3 +32,18 @@ two directly after release_task.
 ## Verified offsets (deltas from _text)
 offsets_a066b.h. Struct fields checked against init_task image bytes:
 tasks 0x728, real_cred 0x900, cred 0x908, comm 0x918.
+
+## Also ruled out: Fragnesia (CVE-2026-46300)
+ESP-in-TCP page-cache write, same class as DirtyFrag and published to survive
+DirtyFrag mitigations. Unreachable on this build for two independent reasons:
+
+- socket(AF_NETLINK, SOCK_RAW, NETLINK_XFRM) -> EPERM (SELinux denies
+  netlink_xfrm_socket to untrusted_app)
+- setsockopt(TCP_ULP, "espintcp") -> ENOENT; espintcp is a module, not loaded,
+  not loadable; /sys/module/espintcp absent. esp_output/xfrm_state_alloc are
+  built in, so the ESP core exists — it is the app-facing reach that doesn't.
+
+Note: DirtyFrag never used netlink. DFRoot drives ESP through Java
+IpSecManager, which gets the SA from system_server. That is UDP-encap only.
+So IpSecManager-reachable ESP bugs are viable; NETLINK_XFRM and TCP-ULP ones
+are not.
