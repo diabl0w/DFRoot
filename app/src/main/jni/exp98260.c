@@ -19,9 +19,9 @@
 
 /* ---- task_struct fields, verified against init_task in the image ---- */
 #define TASK_TASKS     0x728
-#define TASK_REAL_CRED 0x900
-#define TASK_CRED      0x908
-#define TASK_COMM      0x918
+#define TASK_REAL_CRED 0xac0
+#define TASK_CRED 0xac8
+#define TASK_COMM 0xad8
 
 #define DF2_COMM "libdfroot.so"
 
