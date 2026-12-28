@@ -12,6 +12,7 @@
 #include <sys/socket.h>
 #include <sys/xattr.h>
 #include <linux/filter.h>
+#include <mqueue.h>
 #include <fcntl.h>
 #include <time.h>
 #include <unistd.h>
@@ -51,9 +52,9 @@ static void probe(void)
 		close(fd);
 	}
 	errno = 0;
-	r = (int)syscall(SYS_mq_open, "df2q", O_CREAT | O_RDWR, 0600, NULL);
+	r = (int)mq_open("df2q", O_CREAT | O_RDWR, 0600, NULL);
 	P("probe mq=%d e=%d\n", r, errno);
-	if (r >= 0) syscall(SYS_mq_unlink, "df2q");
+	if (r >= 0) mq_unlink("df2q");
 }
 
 struct mb { long t; unsigned char m[PL]; };
