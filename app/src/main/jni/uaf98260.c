@@ -11,6 +11,7 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include "text_offsets.h"
 
 #define NQ      256
 #define PL      0x1a0
