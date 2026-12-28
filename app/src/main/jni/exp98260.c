@@ -56,6 +56,7 @@ static int race_setup(void) {
 
 static uint64_t kaslr_base(void)
 {
+	printf("98260: kaslr enter\n"); fflush(stdout);
 	if (!g_kbase) g_kbase = uaf_leak_base();
 	return g_kbase;
 }
