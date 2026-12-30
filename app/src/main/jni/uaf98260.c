@@ -4,6 +4,7 @@
 #include <linux/filter.h>
 #include <pthread.h>
 #include <signal.h>
+#include <setjmp.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,46 +29,41 @@
 struct mb { long t; unsigned char m[PL]; };
 static int q[NQ];
 
+static sigjmp_buf jb;
+
 static void onsig(int s)
 {
-	char b[32];
-	int n = snprintf(b, sizeof b, "98260: SIG %d\n", s);
-	write(1, b, n);
-	_exit(9);
+	siglongjmp(jb, s ? s : 1);
 }
 
 static void probe(void)
 {
 	struct sock_filter code[1] = { BPF_STMT(BPF_RET | BPF_K, 0xffff) };
 	struct sock_fprog prog = { 1, code };
-	char m[32];
 	int fd, mq, r;
 
-	errno = 0;
-	mq = (int)syscall(__NR_mq_open, "df2q", O_CREAT | O_RDWR, 0600, NULL);
-	P("probe mq_open=%d e=%d\n", mq, errno);
+#define TRY(label, expr) do { \
+	if (sigsetjmp(jb, 1) == 0) { errno = 0; r = (expr); P("probe %s=%d e=%d\n", label, r, errno); } \
+	else P("probe %s=BLOCKED\n", label); \
+} while (0)
+
+	TRY("mq_open", (int)syscall(__NR_mq_open, "df2q", O_CREAT | O_RDWR, 0600, NULL));
+	mq = r;
 	if (mq >= 0) {
+		char m[32];
 		memset(m, 0, sizeof m);
-		errno = 0;
-		r = (int)syscall(__NR_mq_timedsend, mq, m, 32, 1, NULL);
-		P("probe mq_send=%d e=%d\n", r, errno);
-		errno = 0;
-		r = (int)syscall(__NR_mq_timedreceive, mq, m, 32, NULL, NULL);
-		P("probe mq_recv=%d e=%d\n", r, errno);
-		syscall(__NR_mq_unlink, "df2q");
+		TRY("mq_send", (int)syscall(__NR_mq_timedsend, mq, m, 32, 1, NULL));
+		TRY("mq_recv", (int)syscall(__NR_mq_timedreceive, mq, m, 32, NULL, NULL));
 	}
-	errno = 0; r = setxattr("/data/local/tmp", "user.df2", "A", 1, 0);
-	P("probe setxattr=%d e=%d\n", r, errno);
-	errno = 0; fd = socket(AF_INET, SOCK_DGRAM, 0);
-	P("probe socket=%d e=%d\n", fd, errno);
+	TRY("msgget", msgget(IPC_PRIVATE, 0600 | IPC_CREAT));
+	TRY("setxattr", setxattr("/data/local/tmp", "user.df2", "A", 1, 0));
+	TRY("socket", socket(AF_INET, SOCK_DGRAM, 0));
+	fd = r;
 	if (fd >= 0) {
-		errno = 0;
-		r = setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &prog, sizeof prog);
-		P("probe bpf=%d e=%d\n", r, errno);
+		TRY("bpf", setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &prog, sizeof prog));
 		close(fd);
 	}
-	errno = 0; r = msgget(IPC_PRIVATE, 0600 | IPC_CREAT);
-	P("probe msgget=%d e=%d\n", r, errno);
+#undef TRY
 }
 
 static int spray_open(void)
