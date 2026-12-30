@@ -37,24 +37,41 @@ static void probe(void)
 {
 	struct sock_filter code[1] = { BPF_STMT(BPF_RET | BPF_K, 0xffff) };
 	struct sock_fprog prog = { 1, code };
-	int fd, r;
+	char m[32];
+	int fd, mq, r;
 
-	errno = 0; r = msgget(IPC_PRIVATE, 0600 | IPC_CREAT);
-	P("probe msgget=%d e=%d\n", r, errno);
+	errno = 0;
+	mq = (int)syscall(__NR_mq_open, "df2q", O_CREAT | O_RDWR, 0600, NULL);
+	P("probe mq_open=%d e=%d
+", mq, errno);
+	if (mq >= 0) {
+		memset(m, 0, sizeof m);
+		errno = 0;
+		r = (int)syscall(__NR_mq_timedsend, mq, m, 32, 1, NULL);
+		P("probe mq_send=%d e=%d
+", r, errno);
+		errno = 0;
+		r = (int)syscall(__NR_mq_timedreceive, mq, m, 32, NULL, NULL);
+		P("probe mq_recv=%d e=%d
+", r, errno);
+		syscall(__NR_mq_unlink, "df2q");
+	}
 	errno = 0; r = setxattr("/data/local/tmp", "user.df2", "A", 1, 0);
-	P("probe setxattr=%d e=%d\n", r, errno);
+	P("probe setxattr=%d e=%d
+", r, errno);
 	errno = 0; fd = socket(AF_INET, SOCK_DGRAM, 0);
-	P("probe socket=%d e=%d\n", fd, errno);
+	P("probe socket=%d e=%d
+", fd, errno);
 	if (fd >= 0) {
 		errno = 0;
 		r = setsockopt(fd, SOL_SOCKET, SO_ATTACH_FILTER, &prog, sizeof prog);
-		P("probe bpf=%d e=%d\n", r, errno);
+		P("probe bpf=%d e=%d
+", r, errno);
 		close(fd);
 	}
-	errno = 0;
-	r = (int)syscall(__NR_mq_open, "df2q", O_CREAT | O_RDWR, 0600, NULL);
-	P("probe mq=%d e=%d\n", r, errno);
-	if (r >= 0) syscall(__NR_mq_unlink, "df2q");
+	errno = 0; r = msgget(IPC_PRIVATE, 0600 | IPC_CREAT);
+	P("probe msgget=%d e=%d
+", r, errno);
 }
 
 struct mb { long t; unsigned char m[PL]; };
