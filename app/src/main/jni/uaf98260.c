@@ -16,8 +16,8 @@
 #define NSPK   32
 #define L512   0xb0
 #define L1K    0x140
-#define ROUNDS 40
-#define ROUNDS_OUTER 4
+#define ROUNDS 8
+#define ROUNDS_OUTER 2
 #define V      0x41
 #define P(...) do { char _b[160]; int _n = snprintf(_b, sizeof _b, __VA_ARGS__); if (_n > 0) write(1, _b, _n < (int)sizeof _b ? _n : (int)sizeof _b); } while (0)
 
@@ -88,13 +88,20 @@ static void *thr(void *a)
 	char *envp[] = { "DF2_UAF=1", NULL };
 
 	(void)a;
+	P("98260: child start\n");
 	memset(&sev, 0, sizeof sev);
 	sev.sigev_notify = SIGEV_NONE;
 	memset(&its, 0, sizeof its);
 	its.it_value.tv_sec = 3600;
-	if (timer_create(CLOCK_THREAD_CPUTIME_ID, &sev, &t) == 0)
+	if (timer_create(CLOCK_THREAD_CPUTIME_ID, &sev, &t) == 0) {
+		P("98260: child armed\n");
 		timer_settime(t, 0, &its, NULL);
+	} else {
+		P("98260: child timer_create e=%d\n", errno);
+	}
+	P("98260: child exec\n");
 	execve("/proc/self/exe", argv, envp);
+	P("98260: child exec e=%d\n", errno);
 	return NULL;
 }
 
